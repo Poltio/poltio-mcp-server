@@ -134,7 +134,7 @@ IMPORTANT: Every content type requires at least one result screen (add a default
 Pick the type that matches the experience:
 - poll: a standalone voting poll that shows live vote percentages and counts.
 - set: a multi-question flow. This single API type backs three dashboard presets: "Survey" (a plain set, no result logic), "Calculator"/Product Finder (set with is_calculator=1 — the result is chosen by a math formula over per-answer calculator values), and "Searchable" Product Finder (set with is_searchable=1 — results are matched by search query/filters set on the answers).
-- quiz: a right/wrong quiz. Mark one correct answer per question and set attributes_json gives_feedback=1; optionally show a timer (show_timer) and the score (display_results).
+- quiz: a right/wrong quiz. Mark one correct answer per question and set attributes_json gives_feedback=1 and show_correct_answer=1 (the panel's quiz preset turns both on); optionally show a timer (show_timer) and the score (display_results).
 - test: a personality/outcome test. Answers carry points (set_answer_result_point) that add up to a matching result screen chosen by its min_c–max_c score range.
 - this-that: a single "This or That" question. Only one question is allowed and the answer count should be a power of 2 (2, 4, 8, ...).
 - would-you-rather: a single "Would You Rather" question, the dilemma variant of this-that; also single-question, and right/wrong feedback (attributes_json gives_feedback=1) is on by default in the dashboard preset.
@@ -177,7 +177,8 @@ Public contents are accessible via https://www.poltio.com/widget/{public_id} —
 		mcp.WithNumber("end_date_minute", mcp.Description("Auto-finish content after this many minutes")),
 		mcp.WithString("attributes_json", mcp.Description(`Advanced/behavioral settings as a JSON object. Fields:
 - cal_formula (string): formula used to compute the result for calculator contents (is_calculator=1), evaluated over the per-answer/per-question calculator values.
-- gives_feedback (0/1): mark answers as correct/wrong and show right-or-wrong feedback after each vote; required for quiz scoring.
+- gives_feedback (0/1): the panel's "Show Wrong Answer" — after a vote, mark the voter's answer red if wrong and green if right; required for quiz scoring.
+- show_correct_answer (0/1): the panel's "Show Correct Answer" — after a vote, highlight the correct answer in green, also when the voter picked a wrong one. Defaults to the gives_feedback value when never set.
 - show_timer (0/1): show a running session timer on the widget, for timed competitions/quizzes.
 - display_results (0/1, default 1): show the user's correct-answer count on the result screen (requires gives_feedback=1).
 - pool_question_count (int): show only this many questions, chosen at random per user, out of all questions added.
@@ -196,7 +197,8 @@ Public contents are accessible via https://www.poltio.com/widget/{public_id} —
 - list_bullet_points ("true"/""): render result descriptions as bullet points (searchable content, 2026 design only).
 - bundle_title (string): heading above bundled/companion results, e.g. "Pairs perfectly with".
 - result_button_placement ("top"/"bottom"): where the result CTA button is placed.
-- hide_result_session_id (0/1): hide the session ID line on the result screen.`)),
+- hide_result_session_id (0/1): hide the session ID line on the result screen.
+- store_visitor_ip (JSON boolean, default true): when true, visitor IP addresses are kept for 30 days, then deleted; false never stores them for this content. Location reports keep working either way. Send a real false, not 0 or "": only false turns it off.`)),
 		mcp.WithDestructiveHintAnnotation(false),
 	), withAuth(tools.CreateContent))
 
@@ -257,17 +259,18 @@ Public contents are accessible via https://www.poltio.com/widget/{public_id} —
 		mcp.WithNumber("end_date_minute", mcp.Description("Auto-finish after this many minutes")),
 		mcp.WithString("attributes_json", mcp.Description(`Advanced/behavioral settings as a JSON object. Fields:
 - cal_formula (string): formula used to compute the result for calculator contents (is_calculator=1), evaluated over the per-answer/per-question calculator values.
-- gives_feedback (0/1): mark answers as correct/wrong and show right-or-wrong feedback after each vote; required for quiz scoring.
+- gives_feedback (0/1): the panel's "Show Wrong Answer" — after a vote, mark the voter's answer red if wrong and green if right; required for quiz scoring.
+- show_correct_answer (0/1): the panel's "Show Correct Answer" — after a vote, highlight the correct answer in green, also when the voter picked a wrong one. Defaults to the gives_feedback value when never set.
 - show_timer (0/1): show a running session timer on the widget, for timed competitions/quizzes.
 - display_results (0/1, default 1): show the user's correct-answer count on the result screen (requires gives_feedback=1).
 - pool_question_count (int): show only this many questions, chosen at random per user, out of all questions added.
 - time_limit (int, minutes): countdown timer; the session jumps to the result screen when it reaches 0.
 - recom_title (string): heading shown above the results when more than one result is returned, e.g. "Our Recommendations".
 - noindex (0/1): ask search engines not to index the hosted widget page directly (does not affect the page you embed it in).
-- canonical (string URL): add a canonical rel tag to the widget page.
-- redirect (string URL): redirect the widget page to this URL.
+- canonical (string URL): add a canonical rel tag to the widget page; null removes it.
+- redirect (string URL): redirect the widget page to this URL; null removes it.
 - keywords (string): meta keywords for the widget page.`)),
-		mcp.WithString("options_json", mcp.Description(`Display options as a JSON object, replacing the stored one wholesale — send every option you want to keep, not just the changed one. See create_content options_json for the field list (design, result_background_blur, share, list_bullet_points, bundle_title, result_button_placement, hide_result_session_id). Unlike create_content this applies no design default: existing content keeps the design it has unless you set one.`)),
+		mcp.WithString("options_json", mcp.Description(`Display options as a JSON object, merged into the stored ones — send only the options you change; the rest are kept. See create_content options_json for the field list (design, result_background_blur, share, list_bullet_points, bundle_title, result_button_placement, hide_result_session_id, store_visitor_ip). Unlike create_content this applies no design default: existing content keeps the design it has unless you set one.`)),
 	), withAuth(tools.UpdateContent))
 
 	s.AddTool(mcp.NewTool(
@@ -364,7 +367,7 @@ Public contents are accessible via https://www.poltio.com/widget/{public_id} —
 		mcp.WithString("period", mcp.Description("Grouping period: day, week, month, year"), mcp.Required()),
 		mcp.WithString("start", mcp.Description("Start date (YYYY-MM-DD)")),
 		mcp.WithString("end", mcp.Description("End date (YYYY-MM-DD)")),
-		mcp.WithString("metrics", mcp.Description("Comma-separated metric names (defaults to all): view, vote, voter, start, finish, undo, result_view, result_view_unique, result_click, result_click_unique, result_swipe, result_click_secondary, result_click_compare, result_click_compare_submit, result_click_compare_pdp, conversion, result_click_start_over, result_click_share")),
+		mcp.WithString("metrics", mcp.Description("Comma-separated metric names (defaults to all): view, vote, voter, start, finish, undo, result_view, result_view_unique, result_click, result_click_unique, result_swipe, result_click_secondary, result_click_compare, result_click_compare_submit, result_click_compare_pdp, conversion, result_click_start_over, result_click_share, result_click_bundle")),
 		mcp.WithString("device_type", mcp.Description("Filter by device: mobile, desktop, tablet, or n/a (unknown). Omit for all devices.")),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), withAuth(tools.GetContentMetrics))
@@ -504,7 +507,7 @@ After adding the question, attach answers with add_answer or add_answers_bulk (f
 
 	s.AddTool(mcp.NewTool(
 		"update_question",
-		mcp.WithDescription("Update an existing question. See add_question for the meaning of each answer_type. Only the fields you pass are changed, but the API validates title and answer_type on every update — pass the current values back (read them with get_content_edit) when you are changing something else."),
+		mcp.WithDescription("Update an existing question. See add_question for the meaning of each answer_type. Only the fields you pass are changed, but the API validates title and answer_type on every update — pass the current values back (read them with get_content_edit) when you are changing something else. A position or conditions change that would put a conditioned question above the question its condition depends on is rejected with a 400."),
 		mcp.WithString("public_id", mcp.Description("Content public identifier"), mcp.Required()),
 		mcp.WithNumber("question_id", mcp.Description("Question ID"), mcp.Required()),
 		mcp.WithString("title", mcp.Description("Question text shown to the user. Required by the API on every update, even when unchanged."), mcp.Required()),
@@ -738,7 +741,7 @@ Add a default result (is_default=1) as a fallback for users no other result matc
 
 	s.AddTool(mcp.NewTool(
 		"update_question_order",
-		mcp.WithDescription("Reorder questions in a content item. Provide a JSON array of {id, position} objects."),
+		mcp.WithDescription("Reorder questions in a content item. Provide a JSON array of {id, position} objects. An order that puts a conditioned question above the question its condition depends on is rejected with a 400 naming them; nothing is saved."),
 		mcp.WithString("public_id", mcp.Description("Content public identifier"), mcp.Required()),
 		mcp.WithString("questions", mcp.Description(`JSON array of position objects, e.g. [{"id":1,"position":2},{"id":2,"position":1}]`), mcp.Required()),
 	), withAuth(tools.UpdateQuestionOrder))
@@ -1167,7 +1170,7 @@ Example: <img src="https://t.example.com/e?contentId=[content_id]&answerId=[a_id
 		mcp.WithString("period", mcp.Description("Grouping period: day, week, month, year"), mcp.Required()),
 		mcp.WithString("start", mcp.Description("Start date (YYYY-MM-DD)")),
 		mcp.WithString("end", mcp.Description("End date (YYYY-MM-DD)")),
-		mcp.WithString("metrics", mcp.Description("Comma-separated metric names (defaults to all): view, vote, voter, start, finish, undo, result_view, result_view_unique, result_click, result_click_unique, result_swipe, result_click_secondary, result_click_compare, result_click_compare_submit, result_click_compare_pdp, conversion, result_click_start_over, result_click_share")),
+		mcp.WithString("metrics", mcp.Description("Comma-separated metric names (defaults to all): view, vote, voter, start, finish, undo, result_view, result_view_unique, result_click, result_click_unique, result_swipe, result_click_secondary, result_click_compare, result_click_compare_submit, result_click_compare_pdp, conversion, result_click_start_over, result_click_share, result_click_bundle")),
 		mcp.WithString("device_type", mcp.Description("Filter by device: mobile, desktop, tablet, or n/a (unknown). Omit for all devices.")),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), withAuth(tools.GetDashboardMetrics))
@@ -1311,7 +1314,7 @@ Example: <img src="https://t.example.com/e?contentId=[content_id]&answerId=[a_id
 		mcp.WithDescription("Get paginated list of voters for a content item."),
 		mcp.WithString("public_id", mcp.Description("Content public identifier"), mcp.Required()),
 		mcp.WithNumber("page", mcp.Description("Page number (default: 1)")),
-		mcp.WithNumber("per_page", mcp.Description("Results per page (default: 12)")),
+		mcp.WithNumber("per_page", mcp.Description("Results per page: 1–500 (default: 5)")),
 		mcp.WithNumber("download", mcp.Description("Pass 1 to request the report as a downloadable file instead of inline data. Omit for normal paginated results.")),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), withAuth(tools.GetVoters))
@@ -1406,7 +1409,7 @@ Example: <img src="https://t.example.com/e?contentId=[content_id]&answerId=[a_id
 
 	s.AddTool(mcp.NewTool(
 		"publish_data_source",
-		mcp.WithDescription("Start importing the Source's products — step 4, the panel's \"save the fields and start importing the products\" (the API's mark-ready). Save the mappings with set_data_source_elements first: the importer rejects a Source without the mandatory 'id', 'name', 'image' and 'url' roles, and answers with the ones still needed in missing_elements. A Source already importing is not an error — it is already in the state you wanted. Watch it reach status 'synced' with list_data_sources, and check the products landed with get_data_source_items."),
+		mcp.WithDescription("Start importing the Source's products — step 4, the panel's \"save the fields and start importing the products\" (the API's mark-ready). Save the mappings with set_data_source_elements first: the importer rejects a Source without the mandatory 'id', 'name', 'image' and 'url' roles, and answers with the ones still needed in missing_elements. A Source already importing is not an error — it is already in the state you wanted. Watch it reach status 'synced' with list_data_sources ('failed' or 'xml-error' means the import broke), and check the products landed with get_data_source_items."),
 		mcp.WithNumber("data_source_id", mcp.Description("Data source ID (from list_data_sources or create_data_source)"), mcp.Required()),
 	), withAuth(tools.PublishDataSource))
 
@@ -1672,18 +1675,15 @@ Example: <img src="https://t.example.com/e?contentId=[content_id]&answerId=[a_id
 
 	s.AddTool(mcp.NewTool(
 		"create_domain",
-		mcp.WithDescription("Add a new custom domain. You will need to verify it via DNS after creation."),
-		mcp.WithString("domain", mcp.Description("Domain or subdomain, e.g. poltio.yourdomain.com"), mcp.Required()),
-		mcp.WithNumber("is_default", mcp.Description("Set as default domain: 0 or 1")),
-		mcp.WithNumber("is_active", mcp.Description("Enable the domain: 0 or 1")),
+		mcp.WithDescription("Add a new custom domain. It must be a subdomain (e.g. quiz.example.com), not an apex domain, an IP address or a Poltio domain. Then add a CNAME record from the domain to the verification_record that list_domains shows for it; Poltio checks every few minutes, then issues the SSL certificate (usually 15–60 minutes, up to 72 hours). A domain whose CNAME isn't found within 7 days is removed. Make it the default with update_domain once its status is live."),
+		mcp.WithString("domain", mcp.Description("Subdomain, e.g. quiz.yourdomain.com"), mcp.Required()),
 	), withAuth(tools.CreateDomain))
 
 	s.AddTool(mcp.NewTool(
 		"update_domain",
-		mcp.WithDescription("Update a custom domain's settings. The domain name itself cannot be changed after creation — delete and re-create instead."),
+		mcp.WithDescription("Make a custom domain the default one, or stop it being the default. The domain name itself cannot be changed after creation — delete and re-create instead."),
 		mcp.WithNumber("domain_id", mcp.Description("Domain ID"), mcp.Required()),
-		mcp.WithNumber("is_default", mcp.Description("Set as default: 0 or 1")),
-		mcp.WithNumber("is_active", mcp.Description("Enable/disable: 0 or 1")),
+		mcp.WithNumber("is_default", mcp.Description("Set as default: 0 or 1. Only allowed once the domain's status is live (see list_domains).")),
 	), withAuth(tools.UpdateDomain))
 
 	s.AddTool(mcp.NewTool(
@@ -1986,7 +1986,7 @@ The test runs only while enabled and inside its own starts_at/ends_at window. Co
 
 	s.AddTool(mcp.NewTool(
 		"check_snippet_page",
-		mcp.WithDescription("Check if a page URL has the Poltio snippet active and receiving requests in the last 48 hours."),
+		mcp.WithDescription("Check if a page URL has the Poltio snippet active and receiving requests in the last 24 hours."),
 		mcp.WithString("url", mcp.Description("Fully qualified page URL to check"), mcp.Required()),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), withAuth(tools.CheckSnippetPage))
@@ -2001,7 +2001,7 @@ The test runs only while enabled and inside its own starts_at/ends_at window. Co
 	// ── Subscription ──────────────────────────────────────────────────────────
 	s.AddTool(mcp.NewTool(
 		"get_subscription",
-		mcp.WithDescription("Get the active organization's plan: whether it has a subscription, status (active, trialing, cancelled, expired, ...), trial/renewal/end dates, days left, tier, and whether the current user can manage billing. Many write tools answer 402 subscription_required when the plan has lapsed — check this first."),
+		mcp.WithDescription("Get the active organization's plan: whether it has a subscription, status (active, trialing, cancelled, expired, ...), trial/renewal/end dates, days left, tier, and whether the current user can manage billing. When billed_by_shopify is true the plan is billed through the Shopify app: changes happen at shopify_plans_url, not in Poltio. Many write tools answer 402 subscription_required when the plan has lapsed — check this first."),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), withAuth(tools.GetSubscription))
 
