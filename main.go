@@ -163,7 +163,7 @@ Public contents are accessible via https://www.poltio.com/widget/{public_id} —
 		mcp.WithNumber("search_results_per_page", mcp.Description("Max number of results shown to the user for searchable content. Range 1-10 (default: 5; recommended 3-5).")),
 		mcp.WithNumber("boost_results_min_view", mcp.Description("Searchable result boosting: minimum view count a result needs before its performance affects ranking")),
 		mcp.WithNumber("boost_results_ratio", mcp.Description("Searchable result boosting: how strongly result performance affects ranking, 0-100")),
-		mcp.WithNumber("result_loading", mcp.Description("Display a loading screen between the last question and the result: 0 or 1. Defaults to 1 for a Searchable Product Finder (type set with is_searchable=1), as the panel's preset does, and to 0 otherwise.")),
+		mcp.WithNumber("result_loading", mcp.Description("Display a loading screen between the last question and the result: 0 or 1. Defaults to 1 for a test, a Calculator (set with is_calculator=1) and a Searchable Product Finder (set with is_searchable=1), as the panel does, and to 0 otherwise.")),
 		mcp.WithString("loading_next_question_label", mcp.Description("Custom loading label between questions")),
 		mcp.WithString("loading_result_label", mcp.Description("Custom loading label between last question and result")),
 		mcp.WithNumber("play_once", mcp.Description("Restrict the content to one session per user (tracked by uuid / Poltio session id): 0 (default) or 1")),
@@ -198,7 +198,7 @@ Public contents are accessible via https://www.poltio.com/widget/{public_id} —
 - bundle_title (string): heading above bundled/companion results, e.g. "Pairs perfectly with".
 - result_button_placement ("top"/"bottom"): where the result CTA button is placed.
 - hide_result_session_id (0/1): hide the session ID line on the result screen.
-- store_visitor_ip (JSON boolean, default true): when true, visitor IP addresses are kept for 30 days, then deleted; false never stores them for this content. Location reports keep working either way. Send a real false, not 0 or "": only false turns it off.`)),
+- store_visitor_ip (boolean, default true): when true, visitor IP addresses are kept for 30 days, then deleted; false never stores them for this content. Location reports keep working either way.`)),
 		mcp.WithDestructiveHintAnnotation(false),
 	), withAuth(tools.CreateContent))
 
@@ -245,7 +245,7 @@ Public contents are accessible via https://www.poltio.com/widget/{public_id} —
 		mcp.WithNumber("search_results_per_page", mcp.Description("Max results shown for searchable content. Range 1-10 (recommended 3-5).")),
 		mcp.WithNumber("boost_results_min_view", mcp.Description("Searchable result boosting: minimum view count a result needs before its performance affects ranking")),
 		mcp.WithNumber("boost_results_ratio", mcp.Description("Searchable result boosting: how strongly result performance affects ranking, 0-100")),
-		mcp.WithNumber("result_loading", mcp.Description("Display loading screen before result: 0 or 1")),
+		mcp.WithNumber("result_loading", mcp.Description("Display loading screen before result: 0 or 1. The panel turns it on when is_calculator or is_searchable is switched on; pass result_loading=1 alongside to do the same.")),
 		mcp.WithString("loading_next_question_label", mcp.Description("Custom loading label between questions")),
 		mcp.WithString("loading_result_label", mcp.Description("Custom loading label before result")),
 		mcp.WithNumber("play_once", mcp.Description("Restrict to one session per user (tracked by uuid / Poltio session id): 0 or 1")),
@@ -558,7 +558,7 @@ After adding the question, attach answers with add_answer or add_answers_bulk (f
 		mcp.WithNumber("is_mutually_exclusive", mcp.Description("In a multi-select question, selecting this answer deselects all others (e.g. a 'None of the above' option): 0 (default) or 1")),
 		mcp.WithString("cal_val", mcp.Description("Calculator contents only: this answer's calculator value, used by the content's cal_formula. Overrides the question's cal_val_default.")),
 		mcp.WithString("search_query", mcp.Description("Searchable Product Finder only: search-index query run to fetch matching results when this answer is selected.")),
-		mcp.WithString("search_filter", mcp.Description("Searchable Product Finder only: search-index filter applied when this answer is selected, e.g. 'color: [blue]'.")),
+		mcp.WithString("search_filter", mcp.Description("Searchable Product Finder only: search-index filter applied when this answer is selected, e.g. 'color: [blue]'. At most 16383 characters.")),
 		mcp.WithNumber("position", mcp.Description("Numeric position (order) of this answer within the question. Lower shows first.")),
 		mcp.WithNumber("max_vote", mcp.Description("Cap this answer at this many votes; once reached it is disabled and disabled_msg is shown. 0 = unlimited.")),
 		mcp.WithString("addon", mcp.Description("Extra metadata attached to this answer; forwarded to GTM events, Pixel events, webhooks and leads when the answer is selected.")),
@@ -590,7 +590,7 @@ After adding the question, attach answers with add_answer or add_answers_bulk (f
 		mcp.WithNumber("is_mutually_exclusive", mcp.Description("In a multi-select question, selecting this answer deselects all others (e.g. a 'None of the above' option): 0 or 1")),
 		mcp.WithString("cal_val", mcp.Description("Calculator contents only: this answer's calculator value, used by the content's cal_formula. Overrides the question's cal_val_default.")),
 		mcp.WithString("search_query", mcp.Description("Searchable Product Finder only: search-index query run to fetch matching results when this answer is selected.")),
-		mcp.WithString("search_filter", mcp.Description("Searchable Product Finder only: search-index filter applied when this answer is selected, e.g. 'color: [blue]'.")),
+		mcp.WithString("search_filter", mcp.Description("Searchable Product Finder only: search-index filter applied when this answer is selected, e.g. 'color: [blue]'. At most 16383 characters.")),
 		mcp.WithNumber("position", mcp.Description("Numeric position (order) of this answer within the question. Lower shows first.")),
 		mcp.WithNumber("max_vote", mcp.Description("Cap this answer at this many votes; once reached it is disabled and disabled_msg is shown. 0 = unlimited.")),
 		mcp.WithString("addon", mcp.Description("Extra metadata attached to this answer; forwarded to GTM events, Pixel events, webhooks and leads when the answer is selected.")),
@@ -1402,7 +1402,7 @@ Example: <img src="https://t.example.com/e?contentId=[content_id]&answerId=[a_id
 
 	s.AddTool(mcp.NewTool(
 		"set_data_source_elements",
-		mcp.WithDescription("Match a Source's attributes/columns to the roles Poltio uses for product recommendations — step 3, and it must be done before publish_data_source: save the mappings first, then queue the import. The mandatory roles are 'id', 'name', 'url' and 'image'; the importer rejects a Source without them. Extra columns worth keeping can go in as 'generic'. Each mapping is saved with its own request, so a partial result is reported rather than losing the ones that worked. Adjust one afterwards with update_data_source_element, or drop it with delete_data_source_element."),
+		mcp.WithDescription("Match a Source's attributes/columns to the roles Poltio uses for product recommendations — step 3, and it must be done before publish_data_source: save the mappings first, then queue the import. The mandatory roles are 'id', 'name', 'url' and 'image'; the importer rejects a Source without them. Extra columns worth keeping can go in as 'generic'. Each mapping is saved with its own request, so a partial result is reported rather than losing the ones that worked. A mapping already saved is listed apart and left as it is, so a retry is safe. Adjust one afterwards with update_data_source_element, or drop it with delete_data_source_element."),
 		mcp.WithNumber("data_source_id", mcp.Description("Data source ID"), mcp.Required()),
 		mcp.WithString("elements_json", mcp.Description("JSON array of {\"element\": \"<column path from get_data_source_attributes>\", \"type\": \"<element type>\"}. Types: generic, id, gtin, name, condition, description, price, sale_price, image, url, brand, product_type. Optional per element: slug, namespace (prefix a flat feed groups keys under, e.g. 'g' for g_title), and for one branch of a repeating node is_array, array_first_level, array_first_path, array_first_key. Example: [{\"element\":\"id\",\"type\":\"id\"},{\"element\":\"title\",\"type\":\"name\"},{\"element\":\"url\",\"type\":\"url\"},{\"element\":\"image\",\"type\":\"image\"},{\"element\":\"price\",\"type\":\"price\"}]"), mcp.Required()),
 	), withAuth(tools.SetDataSourceElements))
@@ -1681,9 +1681,9 @@ Example: <img src="https://t.example.com/e?contentId=[content_id]&answerId=[a_id
 
 	s.AddTool(mcp.NewTool(
 		"update_domain",
-		mcp.WithDescription("Make a custom domain the default one, or stop it being the default. The domain name itself cannot be changed after creation — delete and re-create instead."),
+		mcp.WithDescription("Make a live custom domain the default one, or stop it being the default. The domain name itself cannot be changed after creation — delete and re-create instead."),
 		mcp.WithNumber("domain_id", mcp.Description("Domain ID"), mcp.Required()),
-		mcp.WithNumber("is_default", mcp.Description("Set as default: 0 or 1. Only allowed once the domain's status is live (see list_domains).")),
+		mcp.WithNumber("is_default", mcp.Description("Set as default: 0 or 1. Only allowed once the domain's status is live (see list_domains)."), mcp.Required()),
 	), withAuth(tools.UpdateDomain))
 
 	s.AddTool(mcp.NewTool(

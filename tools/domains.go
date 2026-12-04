@@ -39,11 +39,12 @@ func UpdateDomain(c ContentClient) func(context.Context, mcp.CallToolRequest) (*
 		if err != nil {
 			return nil, fmt.Errorf("domain_id is required")
 		}
-		body := map[string]any{}
-		if v := req.GetInt("is_default", -1); v >= 0 {
-			body["is_default"] = v == 1
+		// is_default is the only field the API updates; without it the call does nothing.
+		v := req.GetInt("is_default", -1)
+		if v < 0 {
+			return nil, fmt.Errorf("is_default is required (0 or 1)")
 		}
-		data, err := c.Put("/platform/domains/"+strconv.Itoa(domainID), body)
+		data, err := c.Put("/platform/domains/"+strconv.Itoa(domainID), map[string]any{"is_default": v == 1})
 		if err != nil {
 			return nil, fmt.Errorf("update_domain: %w", err)
 		}

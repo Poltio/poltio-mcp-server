@@ -172,16 +172,26 @@ func SetDataSourceElements(c ContentClient) func(context.Context, mcp.CallToolRe
 		// an "elements" array is rejected for missing element and type.
 		path := "/platform/data-sources/" + strconv.Itoa(dataSourceID) + "/elements"
 		var created []string
+		var existing []string
 		var failures []string
 		for _, element := range elements {
 			data, err := c.Post(path, element)
 			if err != nil {
+				// A retry of a mapping already saved answers 409 with the saved one; the
+				// mapping is in place, so it is reported apart from real failures.
+				if strings.Contains(err.Error(), "This element already exists") {
+					existing = append(existing, fmt.Sprintf("%v: %v", element["element"], err))
+					continue
+				}
 				failures = append(failures, fmt.Sprintf("%v: %v", element["element"], err))
 				continue
 			}
 			created = append(created, string(data))
 		}
 		result := fmt.Sprintf("Created %d of %d elements.\n[%s]", len(created), len(elements), strings.Join(created, ",\n"))
+		if len(existing) > 0 {
+			result += "\n\nAlready saved (left as they are):\n" + strings.Join(existing, "\n")
+		}
 		if len(failures) > 0 {
 			result += "\n\nFailed:\n" + strings.Join(failures, "\n")
 		}
@@ -217,7 +227,8 @@ func PublishDataSource(c ContentClient) func(context.Context, mcp.CallToolReques
 		data, err := c.Post("/platform/data-sources/"+strconv.Itoa(dataSourceID)+"/mark-ready", nil)
 		if err != nil {
 			// An import already running answers 400 with "Data source import is
-			// already in progress" (older API: "already pending or in progress").
+			// already in progress" (api1 DataSource/MarkReady; older API: "already
+			// pending or in progress").
 			// The source is in the state the caller asked for, so it is not a
 			// failure. Matched on the message, not the status, so that any other
 			// 400 still surfaces as the error it is.
