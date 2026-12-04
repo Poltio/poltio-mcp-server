@@ -22,15 +22,9 @@ func CreateDomain(c ContentClient) func(context.Context, mcp.CallToolRequest) (*
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		domain, err := req.RequireString("domain")
 		if err != nil || domain == "" {
-			return nil, fmt.Errorf("domain is required (e.g. poltio.yourdomain.com)")
+			return nil, fmt.Errorf("domain is required (e.g. quiz.yourdomain.com)")
 		}
 		body := map[string]any{"domain": domain}
-		if v := req.GetInt("is_default", -1); v >= 0 {
-			body["is_default"] = v == 1
-		}
-		if v := req.GetInt("is_active", -1); v >= 0 {
-			body["is_active"] = v == 1
-		}
 		data, err := c.Post("/platform/domains", body)
 		if err != nil {
 			return nil, fmt.Errorf("create_domain: %w", err)
@@ -45,14 +39,12 @@ func UpdateDomain(c ContentClient) func(context.Context, mcp.CallToolRequest) (*
 		if err != nil {
 			return nil, fmt.Errorf("domain_id is required")
 		}
-		body := map[string]any{}
-		if v := req.GetInt("is_default", -1); v >= 0 {
-			body["is_default"] = v == 1
+		// is_default is the only field the API updates; without it the call does nothing.
+		v := req.GetInt("is_default", -1)
+		if v < 0 {
+			return nil, fmt.Errorf("is_default is required (0 or 1)")
 		}
-		if v := req.GetInt("is_active", -1); v >= 0 {
-			body["is_active"] = v == 1
-		}
-		data, err := c.Put("/platform/domains/"+strconv.Itoa(domainID), body)
+		data, err := c.Put("/platform/domains/"+strconv.Itoa(domainID), map[string]any{"is_default": v == 1})
 		if err != nil {
 			return nil, fmt.Errorf("update_domain: %w", err)
 		}

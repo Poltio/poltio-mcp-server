@@ -307,6 +307,47 @@ func TestCreateContent_DefaultsToCurrentDesign(t *testing.T) {
 	}
 }
 
+// New tests, calculators and searchable finders show the result loading screen,
+// as the panel does; other content and explicit values are left alone.
+func TestCreateContent_DefaultsResultLoadingLikeThePanel(t *testing.T) {
+	loadingOf := func(args map[string]any) any {
+		var got map[string]any
+		mock := &mockClient{
+			postFunc: func(_ string, body any) ([]byte, error) {
+				got = body.(map[string]any)
+				return []byte(`{}`), nil
+			},
+		}
+		args["title"] = "T"
+		if _, err := tools.CreateContent(mock)(context.Background(), callRequest(args)); err != nil {
+			t.Fatal(err)
+		}
+		return got["result_loading"]
+	}
+
+	if v := loadingOf(map[string]any{"type": "set", "is_searchable": float64(1)}); v != 1 {
+		t.Fatalf("searchable finder: result_loading = %v", v)
+	}
+	if v := loadingOf(map[string]any{"type": "set", "is_searchable": float64(1), "result_loading": float64(0)}); v != 0 {
+		t.Fatalf("explicit 0 overridden: result_loading = %v", v)
+	}
+	if v := loadingOf(map[string]any{"type": "set", "is_calculator": float64(1)}); v != 1 {
+		t.Fatalf("calculator: result_loading = %v", v)
+	}
+	if v := loadingOf(map[string]any{"type": "test"}); v != 1 {
+		t.Fatalf("test: result_loading = %v", v)
+	}
+	if v := loadingOf(map[string]any{"type": "set", "is_searchable": float64(0)}); v != nil {
+		t.Fatalf("is_searchable=0: result_loading = %v", v)
+	}
+	if v := loadingOf(map[string]any{"type": "set"}); v != nil {
+		t.Fatalf("plain set: result_loading = %v", v)
+	}
+	if v := loadingOf(map[string]any{"type": "quiz", "is_searchable": float64(1)}); v != nil {
+		t.Fatalf("quiz: result_loading = %v", v)
+	}
+}
+
 func TestUpdateContent_FillsTitleAndTypeFromStoredContent(t *testing.T) {
 	var gotPath string
 	var body map[string]any
