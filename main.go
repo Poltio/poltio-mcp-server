@@ -163,7 +163,7 @@ Public contents are accessible via https://www.poltio.com/widget/{public_id} —
 		mcp.WithNumber("search_results_per_page", mcp.Description("Max number of results shown to the user for searchable content. Range 1-10 (default: 5; recommended 3-5).")),
 		mcp.WithNumber("boost_results_min_view", mcp.Description("Searchable result boosting: minimum view count a result needs before its performance affects ranking")),
 		mcp.WithNumber("boost_results_ratio", mcp.Description("Searchable result boosting: how strongly result performance affects ranking, 0-100")),
-		mcp.WithNumber("result_loading", mcp.Description("Display a loading screen between the last question and the result: 0 (default) or 1")),
+		mcp.WithNumber("result_loading", mcp.Description("Display a loading screen between the last question and the result: 0 or 1. Defaults to 1 for a Searchable Product Finder (type set with is_searchable=1), as the panel's preset does, and to 0 otherwise.")),
 		mcp.WithString("loading_next_question_label", mcp.Description("Custom loading label between questions")),
 		mcp.WithString("loading_result_label", mcp.Description("Custom loading label between last question and result")),
 		mcp.WithNumber("play_once", mcp.Description("Restrict the content to one session per user (tracked by uuid / Poltio session id): 0 (default) or 1")),
