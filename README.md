@@ -346,7 +346,7 @@ Install the Gemini CLI and add the server to your MCP config (`~/.gemini/setting
 |---|---|
 | `list_domains` | List custom domains configured for this account |
 | `create_domain` | Add a new custom domain (requires DNS verification after creation) |
-| `update_domain` | Update a custom domain's settings |
+| `update_domain` | Set or unset a live custom domain as the default |
 | `delete_domain` | Delete a custom domain |
 
 **Widgets**

@@ -143,8 +143,12 @@ func CreateContent(c ContentClient) func(context.Context, mcp.CallToolRequest) (
 		if v := req.GetInt("boost_results_ratio", -1); v >= 0 {
 			body["boost_results_ratio"] = v
 		}
+		// New tests, calculators and searchable finders show the result loading
+		// screen, as the panel's presets and switches do. An explicit value is kept.
 		if v := req.GetInt("result_loading", -1); v >= 0 {
 			body["result_loading"] = v
+		} else if contentType == "test" || (contentType == "set" && (body["is_searchable"] == 1 || body["is_calculator"] == 1)) {
+			body["result_loading"] = 1
 		}
 		if v := req.GetString("loading_next_question_label", ""); v != "" {
 			body["loading_next_question_label"] = v

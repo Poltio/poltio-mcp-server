@@ -45,6 +45,29 @@ func TestSetDataSourceElements_PostsOnePerElementAndReportsPartial(t *testing.T)
 	}
 }
 
+// A retried mapping answers 409 with the saved one; it is listed apart, not as a failure.
+func TestSetDataSourceElements_ReportsAlreadySavedApart(t *testing.T) {
+	mock := &mockClient{
+		postFunc: func(_ string, body any) ([]byte, error) {
+			if body.(map[string]any)["element"] == "sku" {
+				return nil, errors.New(`API error 409: {"msg":"This element already exists.","data":{"id":3}}`)
+			}
+			return []byte(`{"id":4}`), nil
+		},
+	}
+	res, err := tools.SetDataSourceElements(mock)(context.Background(), callRequest(map[string]any{
+		"data_source_id": float64(7),
+		"elements_json":  `[{"element":"sku","type":"id"},{"element":"title","type":"name"}]`,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := res.Content[0].(mcp.TextContent).Text
+	if !strings.Contains(text, "Already saved") || strings.Contains(text, "Failed") {
+		t.Fatalf("409 not reported as already saved: %s", text)
+	}
+}
+
 func TestAddProductFinderField_RequiresFieldOrElement(t *testing.T) {
 	mock := &mockClient{postFunc: func(string, any) ([]byte, error) { return []byte(`{}`), nil }}
 	_, err := tools.AddProductFinderField(mock)(context.Background(), callRequest(map[string]any{
@@ -85,19 +108,24 @@ func TestAddProductFinderField_SendsBooleansAndElement(t *testing.T) {
 // An import already running answers 400; the source is in the state the caller
 // wanted, so the tool reports it rather than failing.
 func TestPublishDataSource_AlreadyImportingIsNotAnError(t *testing.T) {
-	mock := &mockClient{
-		postFunc: func(string, any) ([]byte, error) {
-			return nil, errors.New(`API error 400: {"msg":"Data source import is already pending or in progress"}`)
-		},
-	}
-	res, err := tools.PublishDataSource(mock)(context.Background(), callRequest(map[string]any{
-		"data_source_id": float64(7),
-	}))
-	if err != nil {
-		t.Fatalf("400 should not surface as a tool error: %v", err)
-	}
-	if !strings.Contains(res.Content[0].(mcp.TextContent).Text, "already importing") {
-		t.Fatalf("unexpected result: %v", res.Content[0])
+	for _, msg := range []string{
+		"Data source import is already in progress",
+		"Data source import is already pending or in progress", // older API
+	} {
+		mock := &mockClient{
+			postFunc: func(string, any) ([]byte, error) {
+				return nil, errors.New(`API error 400: {"msg":"` + msg + `"}`)
+			},
+		}
+		res, err := tools.PublishDataSource(mock)(context.Background(), callRequest(map[string]any{
+			"data_source_id": float64(7),
+		}))
+		if err != nil {
+			t.Fatalf("%q: 400 should not surface as a tool error: %v", msg, err)
+		}
+		if !strings.Contains(res.Content[0].(mcp.TextContent).Text, "already importing") {
+			t.Fatalf("%q: unexpected result: %v", msg, res.Content[0])
+		}
 	}
 }
 
