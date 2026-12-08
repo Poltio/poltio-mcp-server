@@ -91,13 +91,25 @@ func TestGetDocs_AcceptsIndexLinkForms(t *testing.T) {
 	}
 }
 
+// docsToolError calls get_docs and requires a tool-level error result
+// (isError), which the model sees and can act on, not a JSON-RPC error.
+func docsToolError(t *testing.T, ctx context.Context, srv *httptest.Server, args map[string]any) string {
+	t.Helper()
+	res, err := tools.GetDocs(srv.URL+"/")(ctx, callRequest(args))
+	if err != nil {
+		t.Fatalf("want isError result, got Go error %v", err)
+	}
+	if !res.IsError {
+		t.Fatalf("want isError result, got %q", docsText(t, res))
+	}
+	return docsText(t, res)
+}
+
 func TestGetDocs_RejectsUnsafePage(t *testing.T) {
 	for _, page := range []string{"../secret", "privacy/../../x", "https://evil.example/x", "%2e%2e/x", "a b", "privacy//x"} {
 		t.Run(page, func(t *testing.T) {
 			srv, _, hits := docsServer(t, 200, "ok")
-			if _, err := tools.GetDocs(srv.URL+"/")(context.Background(), callRequest(map[string]any{"page": page})); err == nil {
-				t.Error("want error")
-			}
+			docsToolError(t, context.Background(), srv, map[string]any{"page": page})
 			if n := atomic.LoadInt32(hits); n != 0 {
 				t.Errorf("hits: want 0, got %d", n)
 			}
@@ -107,11 +119,7 @@ func TestGetDocs_RejectsUnsafePage(t *testing.T) {
 
 func TestGetDocs_UnknownPage(t *testing.T) {
 	srv, _, _ := docsServer(t, 404, "<html>not found</html>")
-	_, err := tools.GetDocs(srv.URL+"/")(context.Background(), callRequest(map[string]any{"page": "nope"}))
-	if err == nil {
-		t.Fatal("want error")
-	}
-	msg := err.Error()
+	msg := docsToolError(t, context.Background(), srv, map[string]any{"page": "nope"})
 	if !strings.Contains(msg, `unknown docs page "nope"`) || !strings.Contains(msg, "call get_docs without page") || strings.Contains(msg, "<html>") {
 		t.Errorf("unexpected error %q", msg)
 	}
@@ -119,24 +127,19 @@ func TestGetDocs_UnknownPage(t *testing.T) {
 
 func TestGetDocs_UpstreamError(t *testing.T) {
 	srv, _, _ := docsServer(t, 500, "boom")
-	_, err := tools.GetDocs(srv.URL+"/")(context.Background(), callRequest(map[string]any{}))
-	if err == nil || !strings.Contains(err.Error(), "500") {
-		t.Errorf("want error mentioning 500, got %v", err)
+	if msg := docsToolError(t, context.Background(), srv, map[string]any{}); !strings.Contains(msg, "500") {
+		t.Errorf("want error mentioning 500, got %q", msg)
 	}
 }
 
 func TestGetDocs_OversizedBody(t *testing.T) {
 	srv, _, _ := docsServer(t, 200, strings.Repeat("a", 2<<20))
-	if _, err := tools.GetDocs(srv.URL+"/")(context.Background(), callRequest(map[string]any{})); err == nil {
-		t.Error("want error")
-	}
+	docsToolError(t, context.Background(), srv, map[string]any{})
 }
 
 func TestGetDocs_HonoursContext(t *testing.T) {
 	srv, _, _ := docsServer(t, 200, "ok")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := tools.GetDocs(srv.URL+"/")(ctx, callRequest(map[string]any{})); err == nil {
-		t.Error("want error")
-	}
+	docsToolError(t, ctx, srv, map[string]any{})
 }

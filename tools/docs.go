@@ -46,41 +46,51 @@ func docRoute(page string) (string, error) {
 }
 
 // GetDocs reads the public Poltio docs under baseURL, which must end in "/".
+// Failures come back as isError results, not Go errors, so the model sees the
+// message and can retry with another page.
 func GetDocs(baseURL string) func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		route, err := docRoute(req.GetString("page", ""))
+		text, err := fetchDoc(ctx, baseURL, req.GetString("page", ""))
 		if err != nil {
-			return nil, err
+			return mcp.NewToolResultError(err.Error()), nil
 		}
-		target := baseURL + "llms.txt"
-		if route != "" {
-			target = baseURL + route + "/index.md"
-		}
-		r, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := docsHTTPClient.Do(r)
-		if err != nil {
-			return nil, fmt.Errorf("get_docs: %w", err)
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode == http.StatusNotFound {
-			return nil, fmt.Errorf("unknown docs page %q; call get_docs without page to list pages", route)
-		}
-		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("get_docs: docs site answered %d", resp.StatusCode)
-		}
-		body, err := io.ReadAll(io.LimitReader(resp.Body, maxDocBytes+1))
-		if err != nil {
-			return nil, fmt.Errorf("get_docs: %w", err)
-		}
-		if len(body) > maxDocBytes {
-			return nil, fmt.Errorf("get_docs: page is larger than %d bytes", maxDocBytes)
-		}
-		if route == "" {
-			return mcp.NewToolResultText(string(body)), nil
-		}
-		return mcp.NewToolResultText("Page: " + baseURL + route + "/\n\n" + string(body)), nil
+		return mcp.NewToolResultText(text), nil
 	}
+}
+
+func fetchDoc(ctx context.Context, baseURL, page string) (string, error) {
+	route, err := docRoute(page)
+	if err != nil {
+		return "", err
+	}
+	target := baseURL + "llms.txt"
+	if route != "" {
+		target = baseURL + route + "/index.md"
+	}
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := docsHTTPClient.Do(r)
+	if err != nil {
+		return "", fmt.Errorf("get_docs: %w", err)
+	}
+	defer resp.Body.Close() //nolint:errcheck
+	if resp.StatusCode == http.StatusNotFound {
+		return "", fmt.Errorf("unknown docs page %q; call get_docs without page to list pages", route)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("get_docs: docs site answered %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxDocBytes+1))
+	if err != nil {
+		return "", fmt.Errorf("get_docs: %w", err)
+	}
+	if len(body) > maxDocBytes {
+		return "", fmt.Errorf("get_docs: page is larger than %d bytes", maxDocBytes)
+	}
+	if route == "" {
+		return string(body), nil
+	}
+	return "Page: " + baseURL + route + "/\n\n" + string(body), nil
 }
