@@ -419,6 +419,12 @@ Install the Gemini CLI and add the server to your MCP config (`~/.gemini/setting
 | `check_snippet_page` | Check if a page URL has the Poltio snippet active in the last 48 hours |
 | `create_short_link` | Create a polt.io shortened URL from any long URL |
 
+**Docs**
+
+| Tool | Description |
+|---|---|
+| `get_docs` | Read the public Poltio docs: the page index, or one page as markdown |
+
 ## Running Tests
 
 ```bash

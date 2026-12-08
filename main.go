@@ -22,6 +22,16 @@ var version = "dev"
 
 const destructiveWarning = "\n\n⚠️ DESTRUCTIVE: This permanently affects data in the currently selected organization, which may be a live production organization with real content and real users. Ask the user for explicit confirmation before calling this tool."
 
+// serverInstructions tells clients when to reach for get_docs. The get_docs
+// description repeats the gist for clients that drop server instructions.
+const serverInstructions = `Poltio's documentation is available through the get_docs tool. Call get_docs without arguments to see every page, then read the pages you need.
+
+Use it to:
+- suggest Poltio features that fit what the user is working on, for example while analyzing content performance or building content (lead forms, webhooks and other integrations, conversion tracking, product finders, data sources, custom domains);
+- answer how-to questions about embedding widgets, the SDK, integrations and the API.
+
+For privacy, GDPR, cookie, data-retention, hosting, security and AI-use questions, answer only from the docs (start with the "privacy" and "cookies" pages) and link the page you used. If the docs don't cover the question, say so and point the user to privacy@poltio.com instead of guessing. The Terms of Use and Privacy Policy linked from the privacy page are the binding documents.`
+
 // destructive appends the shared destructive-operation warning to the tool
 // description and sets the MCP destructiveHint annotation. Must be listed
 // after WithDescription, since it appends to the description set there.
@@ -101,6 +111,7 @@ func main() {
 		server.WithWebsiteURL("https://poltio.com"),
 		server.WithIcons(mcp.Icon{Src: iconURL(), MIMEType: "image/png", Sizes: []string{"1040x1040"}}),
 		server.WithToolHandlerMiddleware(reportPanics),
+		server.WithInstructions(serverInstructions),
 	)
 
 	// ── Content ──────────────────────────────────────────────────────────────
@@ -2011,6 +2022,15 @@ The test runs only while enabled and inside its own starts_at/ends_at window. Co
 		mcp.WithString("currency", mcp.Description("Price currency: USD (default) or EUR")),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), withAuth(tools.ListSubscriptionTiers))
+
+	// ── Docs ──────────────────────────────────────────────────────────────────
+	// No withAuth: the docs are public, and in HTTP mode /mcp is already behind OAuth.
+	s.AddTool(mcp.NewTool(
+		"get_docs",
+		mcp.WithDescription("Read Poltio's documentation. Without page, returns the index: every docs page with a one-line summary and its link. With page, returns that page as markdown. Use it to suggest Poltio features that fit what the user is doing, to answer embedding, SDK, integration and API questions, and to answer privacy, GDPR, cookie, retention, hosting and AI-use questions from Poltio's published statements rather than from memory."),
+		mcp.WithString("page", mcp.Description(`Docs route from the index, e.g. "privacy", "cookies", "webhooks", "conversion" or "widget/howto". A link copied from the index also works. Omit to get the index.`)),
+		mcp.WithReadOnlyHintAnnotation(true),
+	), tools.GetDocs(tools.DocsBaseURL))
 
 	if port != "" {
 		httpServer := server.NewStreamableHTTPServer(
