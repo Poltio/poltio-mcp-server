@@ -559,14 +559,7 @@ func GetSankey(c ContentClient) func(context.Context, mcp.CallToolRequest) (*mcp
 		if err != nil || publicID == "" {
 			return nil, fmt.Errorf("public_id is required")
 		}
-		q := url.Values{}
-		if page := req.GetInt("page", 0); page > 0 {
-			q.Set("page", strconv.Itoa(page))
-		}
-		if perPage := req.GetInt("per_page", 0); perPage > 0 {
-			q.Set("per_page", strconv.Itoa(perPage))
-		}
-		data, err := c.Get("/platform/content/"+publicID+"/sankey", q)
+		data, err := c.Get("/platform/content/"+publicID+"/sankey", nil)
 		if err != nil {
 			return nil, fmt.Errorf("get_sankey: %w", err)
 		}

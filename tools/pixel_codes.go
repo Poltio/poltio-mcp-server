@@ -50,14 +50,15 @@ func UpdatePixelCode(c ContentClient) func(context.Context, mcp.CallToolRequest)
 		if err != nil {
 			return nil, fmt.Errorf("pixel_code_id is required")
 		}
-		body := map[string]any{}
-		if v := req.GetString("name", ""); v != "" {
-			body["name"] = v
+		name, err := req.RequireString("name")
+		if err != nil || name == "" {
+			return nil, fmt.Errorf("name is required")
 		}
-		if v := req.GetString("code", ""); v != "" {
-			body["code"] = v
+		code, err := req.RequireString("code")
+		if err != nil || code == "" {
+			return nil, fmt.Errorf("code is required")
 		}
-		data, err := c.Put("/platform/pixel-codes/"+strconv.Itoa(pixelCodeID), body)
+		data, err := c.Put("/platform/pixel-codes/"+strconv.Itoa(pixelCodeID), map[string]any{"name": name, "code": code})
 		if err != nil {
 			return nil, fmt.Errorf("update_pixel_code: %w", err)
 		}

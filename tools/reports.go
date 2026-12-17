@@ -37,7 +37,7 @@ func CreateReport(c ContentClient) func(context.Context, mcp.CallToolRequest) (*
 			body["public_id"] = v
 		}
 		if v := req.GetInt("base_id", 0); v > 0 {
-			body["base_id"] = v
+			body["base_id"] = strconv.Itoa(v) // the API validates it as a string
 		}
 		if v := req.GetString("target_ids", ""); v != "" {
 			body["target_ids"] = v

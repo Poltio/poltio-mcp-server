@@ -90,7 +90,12 @@ func UpdateSheetHook(c ContentClient) func(context.Context, mcp.CallToolRequest)
 		if v := req.GetInt("is_active", -1); v >= 0 {
 			body["is_active"] = v
 		}
-		data, err := c.Put("/platform/hooks/sheet/"+strconv.Itoa(hookID), body)
+		path := "/platform/hooks/sheet/" + strconv.Itoa(hookID)
+		// is_active is optional, but the API turns the hook on when it is missing.
+		if err := fillFromStored(c, path, body, "name", "sheet_id", "public_id", "is_active"); err != nil {
+			return nil, fmt.Errorf("update_sheet_hook: %w", err)
+		}
+		data, err := c.Put(path, body)
 		if err != nil {
 			return nil, fmt.Errorf("update_sheet_hook: %w", err)
 		}
@@ -281,7 +286,13 @@ func UpdateWebhook(c ContentClient) func(context.Context, mcp.CallToolRequest) (
 				body["oauth_request_headers"] = oauthHeaders
 			}
 		}
-		data, err := c.Put("/platform/hooks/web/"+strconv.Itoa(hookID), body)
+		path := "/platform/hooks/web/" + strconv.Itoa(hookID)
+		// account_wide decides whether public_id is required, and incomplete_delay
+		// is validated against delay, so both go along with the required fields.
+		if err := fillFromStored(c, path, body, "name", "url", "public_id", "account_wide", "delay"); err != nil {
+			return nil, fmt.Errorf("update_webhook: %w", err)
+		}
+		data, err := c.Put(path, body)
 		if err != nil {
 			return nil, fmt.Errorf("update_webhook: %w", err)
 		}

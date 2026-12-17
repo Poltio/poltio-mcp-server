@@ -8,6 +8,25 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 )
 
+// fillFromStored copies the keys the caller left out from the stored record at
+// path, for PUT endpoints that reject or reset a missing field.
+func fillFromStored(c ContentClient, path string, body map[string]any, keys ...string) error {
+	data, err := c.Get(path, nil)
+	if err != nil {
+		return fmt.Errorf("read current values: %w", err)
+	}
+	var stored map[string]any
+	if err := json.Unmarshal(data, &stored); err != nil {
+		return fmt.Errorf("read current values: %w", err)
+	}
+	for _, k := range keys {
+		if _, ok := body[k]; !ok && stored[k] != nil {
+			body[k] = stored[k]
+		}
+	}
+	return nil
+}
+
 func SearchPlayground(c ContentClient) func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		body := map[string]any{}
