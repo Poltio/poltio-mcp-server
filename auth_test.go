@@ -16,6 +16,7 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/Poltio/poltio-mcp-server/client"
+	"github.com/Poltio/poltio-mcp-server/tools"
 )
 
 func TestBearerToken(t *testing.T) {
@@ -330,7 +331,7 @@ func TestResourceMetadata(t *testing.T) {
 	}
 }
 
-// The cache is what makes switch_organization stick: SetOrgID mutates the
+// The cache is what makes switch_organization stick: SetOrg mutates the
 // cached client, so the same token must resolve to the same pointer, and the
 // selected organization must travel on subsequent calls.
 func TestClientForCtxCachesPerToken(t *testing.T) {
@@ -752,5 +753,58 @@ func TestExpiredTokenEvictsOrganizationScopedClient(t *testing.T) {
 	clientsMu.Unlock()
 	if still {
 		t.Error("org-scoped client still cached after its token was rejected")
+	}
+}
+
+// Content has landed in customer accounts because nothing said which
+// organization a call ran in. Every result must name it, and switching must
+// refuse an organization the account is not in.
+func TestResultsNameActiveOrganization(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"organizations":[{"id":7,"name":"Electrolux"},{"id":9,"name":"Poltio\nResearch"}]}`))
+	}))
+	defer ts.Close()
+
+	saved := baseClient
+	t.Cleanup(func() { baseClient = saved })
+	baseClient = client.NewForTest("tok", "", ts.URL)
+	if err := activateOrg(baseClient, ""); err != nil {
+		t.Fatalf("activate: %v", err)
+	}
+
+	lastLine := func(res *mcp.CallToolResult) string {
+		t.Helper()
+		return res.Content[len(res.Content)-1].(mcp.TextContent).Text
+	}
+	list := withAuth(tools.ListOrganizations)
+	res, err := list(context.Background(), mcp.CallToolRequest{})
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if got := lastLine(res); !strings.Contains(got, `"Electrolux" (id 7)`) {
+		t.Errorf("default organization not named: %q", got)
+	}
+	// The footer is its own block: the payload block must stay parseable JSON.
+	if !json.Valid([]byte(res.Content[0].(mcp.TextContent).Text)) {
+		t.Error("payload block is no longer JSON")
+	}
+
+	sw := withAuth(tools.SwitchOrganization)
+	call := func(id int) *mcp.CallToolResult {
+		t.Helper()
+		req := mcp.CallToolRequest{}
+		req.Params.Arguments = map[string]any{"id": id}
+		res, err := sw(context.Background(), req)
+		if err != nil {
+			t.Fatalf("switch %d: %v", id, err)
+		}
+		return res
+	}
+
+	if res := call(42); !res.IsError || !strings.Contains(lastLine(res), `"Electrolux" (id 7)`) {
+		t.Errorf("switch to a non-member organization was not refused, or changed the active one: %+v", res.Content)
+	}
+	if res := call(9); res.IsError || !strings.Contains(lastLine(res), `"Poltio\nResearch" (id 9)`) {
+		t.Errorf("switch to a member organization did not take: %+v", res.Content)
 	}
 }

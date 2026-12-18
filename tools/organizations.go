@@ -11,7 +11,7 @@ import (
 
 type OrgClient interface {
 	GetOrganizations() ([]byte, error)
-	SetOrgID(id string)
+	SetOrg(id, name string)
 }
 
 func ListOrganizations(c OrgClient) func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -30,8 +30,24 @@ func SwitchOrganization(c OrgClient) func(context.Context, mcp.CallToolRequest) 
 		if err != nil {
 			return nil, fmt.Errorf("id is required")
 		}
-		c.SetOrgID(strconv.Itoa(id))
-		return mcp.NewToolResultText(fmt.Sprintf("Switched to organization %d.", id)), nil
+		data, err := c.GetOrganizations()
+		if err != nil {
+			return nil, fmt.Errorf("switch_organization: %w", err)
+		}
+		var orgs []struct {
+			ID   int    `json:"id"`
+			Name string `json:"name"`
+		}
+		if err := json.Unmarshal(data, &orgs); err != nil {
+			return nil, fmt.Errorf("switch_organization: parse organizations: %w", err)
+		}
+		for _, o := range orgs {
+			if o.ID == id {
+				c.SetOrg(strconv.Itoa(id), o.Name)
+				return mcp.NewToolResultText(fmt.Sprintf("Switched to organization %q (id %d).", o.Name, id)), nil
+			}
+		}
+		return mcp.NewToolResultError(fmt.Sprintf("You are not a member of organization %d. Call list_organizations to see the ones you can use. The active organization did not change.", id)), nil
 	}
 }
 
