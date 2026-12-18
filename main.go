@@ -341,7 +341,7 @@ Public contents are accessible via https://www.poltio.com/widget/{public_id} —
 		mcp.WithDescription("Get paginated user sessions for a content item."),
 		mcp.WithString("public_id", mcp.Description("Content public identifier"), mcp.Required()),
 		mcp.WithNumber("page", mcp.Description("Page number (default: 1)")),
-		mcp.WithNumber("per_page", mcp.Description("Results per page (default: 12)")),
+		mcp.WithNumber("per_page", mcp.Description("Results per page (default: 50)")),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), withAuth(tools.GetContentSessions))
 
@@ -406,8 +406,6 @@ Public contents are accessible via https://www.poltio.com/widget/{public_id} —
 		"get_sankey",
 		mcp.WithDescription("Get Sankey diagram data showing user flow through a content item."),
 		mcp.WithString("public_id", mcp.Description("Content public identifier"), mcp.Required()),
-		mcp.WithNumber("page", mcp.Description("Page number")),
-		mcp.WithNumber("per_page", mcp.Description("Results per page")),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), withAuth(tools.GetSankey))
 
@@ -763,8 +761,8 @@ Add a default result (is_default=1) as a fallback for users no other result matc
 		mcp.WithString("public_id", mcp.Description("Content public identifier"), mcp.Required()),
 		mcp.WithNumber("question_id", mcp.Description("Question ID"), mcp.Required()),
 		mcp.WithNumber("page", mcp.Description("Page number (default: 1)")),
-		mcp.WithNumber("per_page", mcp.Description("Results per page (default: 12)")),
-		mcp.WithString("order", mcp.Description("Sort field: created_at (default), voter_id, id")),
+		mcp.WithNumber("per_page", mcp.Description("Results per page (default: 50)")),
+		mcp.WithString("order", mcp.Description("Sort field: created_at (default), updated_at, id")),
 		mcp.WithString("sort", mcp.Description("Sort direction: desc (default) or asc")),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), withAuth(tools.GetQuestionInputs))
@@ -889,7 +887,7 @@ Add a default result (is_default=1) as a fallback for users no other result matc
 
 	s.AddTool(mcp.NewTool(
 		"update_lead",
-		mcp.WithDescription("Update a lead campaign."),
+		mcp.WithDescription("Update a lead campaign. Only the fields you pass change; the rest are kept."),
 		mcp.WithString("lead_id", mcp.Description("Lead ID"), mcp.Required()),
 		mcp.WithString("name", mcp.Description("Human-readable name")),
 		mcp.WithString("type", mcp.Description("Lead type: 'input' (collect form fields), 'redirect' (CTA button to a URL), 'empty' (display-only image/video), 'internal_redirect' (legacy: jump to another Poltio content)")),
@@ -976,11 +974,12 @@ Add a default result (is_default=1) as a fallback for users no other result matc
 
 	s.AddTool(mcp.NewTool(
 		"update_lead_code",
-		mcp.WithDescription("Update a single coupon code in a lead campaign."),
+		mcp.WithDescription("Update a single coupon code in a lead campaign. Every field is written, so read the current values with get_lead_codes first and pass back the ones you are not changing."),
 		mcp.WithString("lead_id", mcp.Description("Lead ID"), mcp.Required()),
 		mcp.WithString("lead_coupon_code_id", mcp.Description("Coupon code ID"), mcp.Required()),
-		mcp.WithString("code", mcp.Description("New code value"), mcp.Required()),
-		mcp.WithNumber("single_use", mcp.Description("Single-use flag: 0 or 1")),
+		mcp.WithString("code", mcp.Description("Code value"), mcp.Required()),
+		mcp.WithNumber("single_use", mcp.Description("Single-use flag: 0 or 1"), mcp.Required()),
+		mcp.WithNumber("is_used", mcp.Description("Whether the code was already given out: 0 or 1. 0 makes a used code available again."), mcp.Required()),
 	), withAuth(tools.UpdateLeadCode))
 
 	s.AddTool(mcp.NewTool(
@@ -1012,12 +1011,12 @@ Example: <img src="https://t.example.com/e?contentId=[content_id]&answerId=[a_id
 
 	s.AddTool(mcp.NewTool(
 		"update_pixel_code",
-		mcp.WithDescription("Update an existing pixel code snippet."),
+		mcp.WithDescription("Update an existing pixel code snippet. Both name and code are written, so pass the current value (from list_pixel_codes) for the one you are not changing."),
 		mcp.WithNumber("pixel_code_id", mcp.Description("Pixel code ID"), mcp.Required()),
-		mcp.WithString("name", mcp.Description("Human-readable name")),
+		mcp.WithString("name", mcp.Description("Human-readable name"), mcp.Required()),
 		mcp.WithString("code", mcp.Description(`HTML snippet (img, iframe, or script tag) fired when this pixel is triggered. You may embed dynamic placeholder tokens that Poltio substitutes at fire time:
 [parent_page_url] (URL of the page embedding the widget, escaped), [content_id], [content_title], [q_title], [q_number], [q_id], [a_title], [a_number], [a_id], [r_title], [r_number], [r_id], [r_source_id] (the product's ID from your data-source feed), [voter_id], [puid] (your own UUID passed on the widget URL), [session_id].
-Example: <img src="https://t.example.com/e?contentId=[content_id]&answerId=[a_id]"/>.`)),
+Example: <img src="https://t.example.com/e?contentId=[content_id]&answerId=[a_id]"/>.`), mcp.Required()),
 	), withAuth(tools.UpdatePixelCode))
 
 	s.AddTool(mcp.NewTool(
@@ -1223,7 +1222,7 @@ Example: <img src="https://t.example.com/e?contentId=[content_id]&answerId=[a_id
 
 	s.AddTool(mcp.NewTool(
 		"update_sheet_hook",
-		mcp.WithDescription("Update an existing Google Sheet hook."),
+		mcp.WithDescription("Update an existing Google Sheet hook. Only the fields you pass change; the rest are kept."),
 		mcp.WithNumber("hook_id", mcp.Description("Hook ID"), mcp.Required()),
 		mcp.WithString("sheet_id", mcp.Description("New Google Sheet ID")),
 		mcp.WithString("name", mcp.Description("New internal name")),
@@ -1285,7 +1284,7 @@ Example: <img src="https://t.example.com/e?contentId=[content_id]&answerId=[a_id
 
 	s.AddTool(mcp.NewTool(
 		"update_webhook",
-		mcp.WithDescription("Update an existing webhook."),
+		mcp.WithDescription("Update an existing webhook. Only the fields you pass change; the rest are kept."),
 		mcp.WithNumber("hook_id", mcp.Description("Hook ID"), mcp.Required()),
 		mcp.WithString("url", mcp.Description("New endpoint URL")),
 		mcp.WithString("name", mcp.Description("New internal name")),

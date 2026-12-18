@@ -253,7 +253,11 @@ func UpdateLead(c ContentClient) func(context.Context, mcp.CallToolRequest) (*mc
 				body["custom_labels"] = labels
 			}
 		}
-		data, err := c.Put("/platform/leads/"+leadID, body)
+		path := "/platform/leads/" + leadID
+		if err := fillFromStored(c, path, body, "name", "type"); err != nil {
+			return nil, fmt.Errorf("update_lead: %w", err)
+		}
+		data, err := c.Put(path, body)
 		if err != nil {
 			return nil, fmt.Errorf("update_lead: %w", err)
 		}
@@ -348,10 +352,7 @@ func AddLeadCodes(c ContentClient) func(context.Context, mcp.CallToolRequest) (*
 		if err != nil || codes == "" {
 			return nil, fmt.Errorf("codes is required (one code per line)")
 		}
-		body := map[string]any{"codes": codes, "remove_existing": false}
-		if v := req.GetInt("single_use", -1); v >= 0 {
-			body["single_use"] = v == 1
-		}
+		body := map[string]any{"codes": codes, "remove_existing": false, "single_use": req.GetInt("single_use", 0) == 1}
 		data, err := c.Post("/platform/leads/"+leadID+"/codes", body)
 		if err != nil {
 			return nil, fmt.Errorf("add_lead_codes: %w", err)
@@ -388,10 +389,15 @@ func UpdateLeadCode(c ContentClient) func(context.Context, mcp.CallToolRequest) 
 		if err != nil || code == "" {
 			return nil, fmt.Errorf("code is required")
 		}
-		body := map[string]any{"code": code}
-		if v := req.GetInt("single_use", -1); v >= 0 {
-			body["single_use"] = v
+		singleUse, err := req.RequireInt("single_use")
+		if err != nil {
+			return nil, fmt.Errorf("single_use is required (0 or 1)")
 		}
+		isUsed, err := req.RequireInt("is_used")
+		if err != nil {
+			return nil, fmt.Errorf("is_used is required (0 or 1)")
+		}
+		body := map[string]any{"code": code, "single_use": singleUse == 1, "is_used": isUsed == 1}
 		path := "/platform/leads/" + leadID + "/codes/" + codeID
 		data, err := c.Put(path, body)
 		if err != nil {
