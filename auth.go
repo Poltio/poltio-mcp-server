@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -240,8 +241,27 @@ func withAuth[T any](newHandler func(T) toolHandler) toolHandler {
 			// need the sentinel's advice.
 			return nil, errReauthNeeded
 		}
+		if err == nil && res != nil {
+			// Its own content block, so a result that is JSON text still parses.
+			// Leading blank line for clients that join blocks (the panel chat).
+			if line := activeOrgLine(c); line != "" {
+				res.Content = append(res.Content, mcp.NewTextContent(line))
+			}
+		}
 		return res, err
 	}
+}
+
+// activeOrgLine names the organization the call ran in. The default is the
+// one the user last used in the panel, which is easy to miss when an admin
+// belongs to many: content has landed in customer accounts that way.
+func activeOrgLine(c *client.PoltioClient) string {
+	id, name := c.Org()
+	if id == "" {
+		return ""
+	}
+	// %q: names are user-set and land in text the model treats as guidance.
+	return fmt.Sprintf("\n\nActive Poltio organization: %q (id %s). Tell the user which organization you are working in, and name it when asking them to confirm a change.", name, id)
 }
 
 // evictToken forgets the cached client under a cacheKey. Other organizations'

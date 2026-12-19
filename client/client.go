@@ -31,6 +31,7 @@ type PoltioClient struct {
 	token      string
 	mu         sync.RWMutex
 	orgID      string
+	orgName    string
 	httpClient *http.Client
 }
 
@@ -75,10 +76,19 @@ func newClient(token, baseURL string) *PoltioClient {
 	}
 }
 
-func (c *PoltioClient) SetOrgID(id string) {
+// SetOrg selects the organization every later request acts in. The name is
+// only for telling the user where they are working.
+func (c *PoltioClient) SetOrg(id, name string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.orgID = id
+	c.orgID, c.orgName = id, name
+}
+
+// Org returns the active organization's ID and name, empty if none is set.
+func (c *PoltioClient) Org() (id, name string) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.orgID, c.orgName
 }
 
 // GetOrganizations fetches the organizations the current user belongs to,

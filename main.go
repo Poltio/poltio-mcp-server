@@ -20,7 +20,7 @@ import (
 
 var version = "dev"
 
-const destructiveWarning = "\n\n⚠️ DESTRUCTIVE: This permanently affects data in the currently selected organization, which may be a live production organization with real content and real users. Ask the user for explicit confirmation before calling this tool."
+const destructiveWarning = "\n\n⚠️ DESTRUCTIVE: This permanently affects data in the active organization, which may be a live production organization with real content and real users. Ask the user for explicit confirmation before calling this tool, and name the active organization in that question (every tool result ends with it)."
 
 // serverInstructions tells clients when to reach for get_docs. The get_docs
 // description repeats the gist for clients that drop server instructions.
@@ -30,7 +30,9 @@ Use it to:
 - suggest Poltio features that fit what the user is working on, for example while analyzing content performance or building content (lead forms, webhooks and other integrations, conversion tracking, product finders, data sources, custom domains);
 - answer how-to questions about embedding widgets, the SDK, integrations and the API.
 
-For privacy, GDPR, cookie, data-retention, hosting, security and AI-use questions, answer only from the docs (start with the "privacy" and "cookies" pages) and link the page you used. If the docs don't cover the question, say so and point the user to privacy@poltio.com instead of guessing. The Terms of Use and Privacy Policy linked from the privacy page are the binding documents.`
+For privacy, GDPR, cookie, data-retention, hosting, security and AI-use questions, answer only from the docs (start with the "privacy" and "cookies" pages) and link the page you used. If the docs don't cover the question, say so and point the user to privacy@poltio.com instead of guessing. The Terms of Use and Privacy Policy linked from the privacy page are the binding documents.
+
+Every Poltio tool acts in one active organization, and every tool result ends with a line naming it. It starts as the organization the user last used in the Poltio panel, which may not be the one they mean: many users, admins especially, belong to several, some of them customer accounts. Before your first create, update or delete in a conversation, tell the user which organization you will write to and wait for them to confirm it, or call switch_organization if they want another. Name the organization in every confirmation you ask for.`
 
 // destructive appends the shared destructive-operation warning to the tool
 // description and sets the MCP destructiveHint annotation. Must be listed
@@ -43,7 +45,8 @@ func destructive() mcp.ToolOption {
 }
 
 type orgEntry struct {
-	ID int `json:"id"`
+	ID   int    `json:"id"`
+	Name string `json:"name"`
 }
 
 // errNoOrganization means the token is valid but the account cannot use the
@@ -71,12 +74,12 @@ func activateOrg(c *client.PoltioClient, want string) error {
 		return errNoOrganization
 	}
 	if want == "" {
-		c.SetOrgID(strconv.Itoa(orgs[0].ID))
+		c.SetOrg(strconv.Itoa(orgs[0].ID), orgs[0].Name)
 		return nil
 	}
 	for _, o := range orgs {
 		if strconv.Itoa(o.ID) == want {
-			c.SetOrgID(want)
+			c.SetOrg(want, o.Name)
 			return nil
 		}
 	}
@@ -1885,7 +1888,7 @@ The test runs only while enabled and inside its own starts_at/ends_at window. Co
 
 	s.AddTool(mcp.NewTool(
 		"switch_organization",
-		mcp.WithDescription("Switch the active organization context. All subsequent tool calls will operate under the selected organization."),
+		mcp.WithDescription("Switch the active organization. All later tool calls act in it. The ID must be one of the user's organizations from list_organizations. Tell the user which organization is now active."),
 		mcp.WithNumber("id", mcp.Description("Organization ID (from list_organizations)"), mcp.Required()),
 	), withAuth(tools.SwitchOrganization))
 
