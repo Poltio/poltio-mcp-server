@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/getsentry/sentry-go"
 	"github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/Poltio/poltio-mcp-server/client"
@@ -226,7 +227,7 @@ func withAuth[T any](newHandler func(T) toolHandler) toolHandler {
 			return nil, err
 		}
 
-		res, err := newHandler(any(c).(T))(ctx, req)
+		res, err := newHandler(any(c.WithHub(sentry.GetHubFromContext(ctx))).(T))(ctx, req)
 		if tok, _ := ctx.Value(tokenCtxKey{}).(string); tok != "" && errors.Is(err, client.ErrUnauthorized) {
 			// The token passed validation when it was cached and has since
 			// expired or been revoked — which every token does, since they last

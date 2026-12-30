@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -20,7 +23,9 @@ func initSentry(release string) error {
 	return sentry.Init(sentry.ClientOptions{
 		Dsn:     os.Getenv("SENTRY_DSN"),
 		Release: release,
-		// No IPs, cookies, headers, bodies or query strings: they can carry lead PII (Poltio/issues#6483).
+		// Messages get a stack too, which names the tool code that made the call.
+		AttachStacktrace: true,
+		// No user IPs, cookies, headers, bodies or query strings: they can carry lead PII (Poltio/issues#6483).
 		DataCollection: &sentry.DataCollection{
 			UserInfo: sentry.Set(false),
 			Cookies:  &sentry.KeyValueCollectionBehavior{Mode: sentry.CollectionOff},
@@ -74,6 +79,11 @@ func (t *throttle) allow(key string, now time.Time) bool {
 var keyNoise = regexp.MustCompile(`\S+://\S+|\d+`)
 
 func eventKey(e *sentry.Event) string {
+	// API failures already say what failed: the endpoint when the API answered,
+	// one key for all endpoints when it is unreachable.
+	if len(e.Fingerprint) > 0 {
+		return strings.Join(e.Fingerprint, " ")
+	}
 	key := e.Message
 	if key == "" && len(e.Exception) > 0 {
 		x := e.Exception[len(e.Exception)-1]
@@ -82,17 +92,31 @@ func eventKey(e *sentry.Event) string {
 	return keyNoise.ReplaceAllString(key, "#")
 }
 
-// reportPanics turns a panicking tool into an error result and a Sentry event.
-func reportPanics(next server.ToolHandlerFunc) server.ToolHandlerFunc {
+// withSentry gives every tool call its own Sentry hub, so its events carry the
+// tool, the caller's client and the API calls made so far. It also turns a
+// panicking tool into an error result and a Sentry event.
+func withSentry(next server.ToolHandlerFunc) server.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (res *mcp.CallToolResult, err error) {
+		hub := sentry.CurrentHub().Clone()
+		// Its own trace: the default one is shared by the whole process.
+		hub.Scope().SetPropagationContext(sentry.NewPropagationContext())
+		hub.Scope().SetTag("tool", req.Params.Name)
+		// Argument names only: the values are user content.
+		call := sentry.Context{"tool": req.Params.Name, "arguments": slices.Sorted(maps.Keys(req.GetArguments()))}
+		if s, ok := server.ClientSessionFromContext(ctx).(server.SessionWithClientInfo); ok {
+			// Empty when this pod did not handle the session's initialize.
+			if info := s.GetClientInfo(); info.Name != "" {
+				hub.Scope().SetTag("mcp_client", info.Name)
+				call["mcp_client"], call["mcp_client_version"] = info.Name, info.Version
+			}
+		}
+		hub.Scope().SetContext("Tool call", call)
 		defer func() {
 			if p := recover(); p != nil {
-				hub := sentry.CurrentHub().Clone()
-				hub.Scope().SetTag("tool", req.Params.Name)
 				hub.Recover(p)
 				err = fmt.Errorf("panic in %s tool: %v", req.Params.Name, p)
 			}
 		}()
-		return next(ctx, req)
+		return next(sentry.SetHubOnContext(ctx, hub), req)
 	}
 }

@@ -113,7 +113,7 @@ func main() {
 		server.WithTitle("Poltio"),
 		server.WithWebsiteURL("https://poltio.com"),
 		server.WithIcons(mcp.Icon{Src: iconURL(), MIMEType: "image/png", Sizes: []string{"1040x1040"}}),
-		server.WithToolHandlerMiddleware(reportPanics),
+		server.WithToolHandlerMiddleware(withSentry),
 		server.WithInstructions(serverInstructions),
 	)
 
