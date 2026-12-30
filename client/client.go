@@ -29,10 +29,22 @@ var ErrUnauthorized = errors.New("poltio rejected the API token: POLTIO_API_TOKE
 type PoltioClient struct {
 	baseURL    string
 	token      string
-	mu         sync.RWMutex
-	orgID      string
-	orgName    string
+	org        *activeOrg // shared with every WithHub copy
 	httpClient *http.Client
+	hub        *sentry.Hub // nil outside a tool call
+}
+
+type activeOrg struct {
+	mu       sync.RWMutex
+	id, name string
+}
+
+// WithHub returns a client for one tool call: failures are reported through
+// hub, which knows the tool. The active organization stays shared with c.
+func (c *PoltioClient) WithHub(hub *sentry.Hub) *PoltioClient {
+	cp := *c
+	cp.hub = hub
+	return &cp
 }
 
 // BaseURL is the Poltio API the server talks to. Override with
@@ -51,7 +63,7 @@ func New(token string) *PoltioClient {
 // NewForTest creates a client pointing at a custom base URL. Use in tests only.
 func NewForTest(token, orgID, baseURL string) *PoltioClient {
 	c := newClient(token, baseURL)
-	c.orgID = orgID
+	c.org.id = orgID
 	return c
 }
 
@@ -59,6 +71,7 @@ func newClient(token, baseURL string) *PoltioClient {
 	return &PoltioClient{
 		baseURL: baseURL,
 		token:   token,
+		org:     &activeOrg{},
 		httpClient: &http.Client{
 			// Bound every call. Token validation runs in the HTTP request path,
 			// so an API that hangs rather than refuses would otherwise pile up
@@ -79,16 +92,16 @@ func newClient(token, baseURL string) *PoltioClient {
 // SetOrg selects the organization every later request acts in. The name is
 // only for telling the user where they are working.
 func (c *PoltioClient) SetOrg(id, name string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.orgID, c.orgName = id, name
+	c.org.mu.Lock()
+	defer c.org.mu.Unlock()
+	c.org.id, c.org.name = id, name
 }
 
 // Org returns the active organization's ID and name, empty if none is set.
 func (c *PoltioClient) Org() (id, name string) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return c.orgID, c.orgName
+	c.org.mu.RLock()
+	defer c.org.mu.RUnlock()
+	return c.org.id, c.org.name
 }
 
 // GetOrganizations fetches the organizations the current user belongs to,
@@ -164,9 +177,7 @@ func (c *PoltioClient) sendWithBody(method, path string, body any) ([]byte, erro
 }
 
 func (c *PoltioClient) setHeaders(req *http.Request) {
-	c.mu.RLock()
-	orgID := c.orgID
-	c.mu.RUnlock()
+	orgID, _ := c.Org()
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	if orgID != "" {
 		req.Header.Set("Organization-Id", orgID)
@@ -261,13 +272,20 @@ func (c *PoltioClient) redirectsToRoot(loc string) bool {
 }
 
 func (c *PoltioClient) do(req *http.Request) ([]byte, error) {
+	call, req := newAPICall(req)
+	orgID := req.Header.Get("Organization-Id")
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		reportAPIFailure(req, 0, err)
+		call.report(c.hub, orgID, c.httpClient.Timeout, nil, nil, err)
+		call.breadcrumb(c.hub, 0)
 		return nil, err
 	}
 	defer resp.Body.Close() //nolint:errcheck
 	body, err := io.ReadAll(resp.Body)
+	if err != nil || resp.StatusCode >= 500 {
+		call.report(c.hub, orgID, c.httpClient.Timeout, resp, body, err)
+	}
+	call.breadcrumb(c.hub, resp.StatusCode)
 	if err != nil {
 		return nil, err
 	}
@@ -281,30 +299,8 @@ func (c *PoltioClient) do(req *http.Request) ([]byte, error) {
 		}
 		return nil, fmt.Errorf("unexpected redirect %d to %q", resp.StatusCode, loc)
 	}
-	if resp.StatusCode >= 500 {
-		reportAPIFailure(req, resp.StatusCode, nil)
-	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("API error %d: %s", resp.StatusCode, string(body))
 	}
 	return body, nil
-}
-
-// reportAPIFailure sends an unreachable or 5xx Poltio API to Sentry: those are
-// ours to fix, while a 4xx is the caller's. The body and query string stay
-// out, since they can carry user content.
-func reportAPIFailure(req *http.Request, status int, err error) {
-	hub := sentry.CurrentHub().Clone()
-	hub.ConfigureScope(func(s *sentry.Scope) {
-		s.SetLevel(sentry.LevelError)
-		s.SetTags(map[string]string{"method": req.Method, "path": req.URL.Path})
-	})
-	if status == 0 {
-		if ue, ok := errors.AsType[*url.Error](err); ok {
-			err = ue.Err // ue.Error() quotes the URL with its query
-		}
-		hub.CaptureMessage("Poltio API unreachable: " + err.Error())
-		return
-	}
-	hub.CaptureMessage(fmt.Sprintf("Poltio API %d", status))
 }

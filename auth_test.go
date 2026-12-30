@@ -228,6 +228,10 @@ func TestExpiredTokenIsEvictedSoReauthCanHappen(t *testing.T) {
 // stdio has no connector to reconnect and no per-request token — the sentinel's
 // env-var advice is exactly right there, so the OAuth rewrite must not apply.
 func TestStdioKeepsEnvVarAdvice(t *testing.T) {
+	old := baseClient
+	baseClient = client.New("env-token")
+	defer func() { baseClient = old }()
+
 	handler := withAuth(func(*client.PoltioClient) toolHandler {
 		return func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			return nil, fmt.Errorf("list_content: %w", client.ErrUnauthorized)
