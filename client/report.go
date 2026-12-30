@@ -119,6 +119,7 @@ func (a *apiCall) report(hub *sentry.Hub, orgID string, timeout time.Duration, r
 	if a.req.GetBody != nil && mediaType(a.req.Header) == "application/json" {
 		if rc, e := a.req.GetBody(); e == nil {
 			b, _ := io.ReadAll(rc)
+			_ = rc.Close()
 			request["body_fields"] = jsonFields(b)
 		}
 	}
