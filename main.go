@@ -406,24 +406,6 @@ Public contents are accessible via https://www.poltio.com/widget/{public_id} —
 	), withAuth(tools.GetVoteSources))
 
 	s.AddTool(mcp.NewTool(
-		"get_sankey",
-		mcp.WithDescription("Get Sankey diagram data showing user flow through a content item."),
-		mcp.WithString("public_id", mcp.Description("Content public identifier"), mcp.Required()),
-		mcp.WithReadOnlyHintAnnotation(true),
-	), withAuth(tools.GetSankey))
-
-	s.AddTool(mcp.NewTool(
-		"get_sankey_users",
-		mcp.WithDescription("Get users who took a specific path in the Sankey diagram."),
-		mcp.WithString("public_id", mcp.Description("Content public identifier"), mcp.Required()),
-		mcp.WithString("from_id", mcp.Description("Source node ID"), mcp.Required()),
-		mcp.WithString("to_id", mcp.Description("Target node ID"), mcp.Required()),
-		mcp.WithNumber("page", mcp.Description("Page number")),
-		mcp.WithNumber("per_page", mcp.Description("Results per page")),
-		mcp.WithReadOnlyHintAnnotation(true),
-	), withAuth(tools.GetSankeyUsers))
-
-	s.AddTool(mcp.NewTool(
 		"get_searchable_fields",
 		mcp.WithDescription("Get all searchable and filterable fields defined for a searchable content item."),
 		mcp.WithString("public_id", mcp.Description("Content public identifier"), mcp.Required()),

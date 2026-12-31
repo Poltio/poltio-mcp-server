@@ -143,8 +143,6 @@ Install the Gemini CLI and add the server to your MCP config (`~/.gemini/setting
 | `get_content_metrics` | Get time-series metrics grouped by day/week/month/year |
 | `get_content_stats` | Get aggregate stat totals for a content item for a date range (device-filterable) |
 | `get_vote_sources` | Get paginated vote sources (referring URLs) for a content item |
-| `get_sankey` | Get Sankey diagram data showing user flow through a content item |
-| `get_sankey_users` | Get users who took a specific path in the Sankey diagram |
 | `get_searchable_fields` | Get all searchable and filterable fields for a searchable content item |
 | `get_session_urls` | Get session URLs grouped by URL with session counts |
 | `upload_image` | Upload an image (<= 5 MB; png, jpg, jpeg, gif, or webp) via a local `image_path`, an `image_url`, or `image_base64`; returns a file path for use in content, questions, answers, or results. Prefer `image_path`/`image_url` — the server reads the bytes directly instead of passing them through the model |
