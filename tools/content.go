@@ -553,50 +553,6 @@ func GetVoteSources(c ContentClient) func(context.Context, mcp.CallToolRequest) 
 	}
 }
 
-func GetSankey(c ContentClient) func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		publicID, err := req.RequireString("public_id")
-		if err != nil || publicID == "" {
-			return nil, fmt.Errorf("public_id is required")
-		}
-		data, err := c.Get("/platform/content/"+publicID+"/sankey", nil)
-		if err != nil {
-			return nil, fmt.Errorf("get_sankey: %w", err)
-		}
-		return mcp.NewToolResultText(string(data)), nil
-	}
-}
-
-func GetSankeyUsers(c ContentClient) func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		publicID, err := req.RequireString("public_id")
-		if err != nil || publicID == "" {
-			return nil, fmt.Errorf("public_id is required")
-		}
-		fromID, err := req.RequireString("from_id")
-		if err != nil || fromID == "" {
-			return nil, fmt.Errorf("from_id is required")
-		}
-		toID, err := req.RequireString("to_id")
-		if err != nil || toID == "" {
-			return nil, fmt.Errorf("to_id is required")
-		}
-		q := url.Values{}
-		if page := req.GetInt("page", 0); page > 0 {
-			q.Set("page", strconv.Itoa(page))
-		}
-		if perPage := req.GetInt("per_page", 0); perPage > 0 {
-			q.Set("per_page", strconv.Itoa(perPage))
-		}
-		path := "/platform/content/" + publicID + "/sankey/users/" + fromID + "/" + toID
-		data, err := c.Get(path, q)
-		if err != nil {
-			return nil, fmt.Errorf("get_sankey_users: %w", err)
-		}
-		return mcp.NewToolResultText(string(data)), nil
-	}
-}
-
 func GetSearchableFields(c ContentClient) func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		publicID, err := req.RequireString("public_id")
